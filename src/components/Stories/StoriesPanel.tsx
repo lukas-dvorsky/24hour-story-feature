@@ -4,7 +4,9 @@ import StoriesAddButton from "./StoriesAddButton";
 const LOCAL_STORAGE_STORIES_KEY = "stories";
 
 function StoriesPanel({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  const [stories, setStories] = useState<string[]>([]);
+  const [stories, setStories] = useState<string[]>(() => {
+    return JSON.parse(localStorage.getItem(LOCAL_STORAGE_STORIES_KEY) || "[]");
+  });
 
   const addStory = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
