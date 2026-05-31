@@ -2,9 +2,10 @@ const LOCAL_STORAGE_STORIES_KEY = "stories";
 const EXPIRATION_TIME = 1000 * 20; //1000 * 60 * 60 * 24 * 3;
 const STORIES_REFRESH_INTERVAL = 1000 * 60;
 
-type Story = {
+export type Story = {
   data: string;
   expiresAt: number;
+  seen: boolean;
 };
 
 import { useCallback, useEffect, useState } from "react";
@@ -30,14 +31,22 @@ function useStories() {
       );
       const filtered = stored.filter((story) => story.expiresAt > Date.now());
 
-      localStorage.setItem(LOCAL_STORAGE_STORIES_KEY, JSON.stringify(filtered));
-      setStories(filtered);
+      _setStoriesStateAndStorage(filtered);
     }, STORIES_REFRESH_INTERVAL);
 
     return () => clearInterval(refresh);
   }, []);
 
-  const addStory = useCallback(
+  const _getStoriesFromStorage = (): Story[] => {
+    return JSON.parse(localStorage.getItem(LOCAL_STORAGE_STORIES_KEY) || "[]");
+  };
+
+  const _setStoriesStateAndStorage = (stories: Story[]) => {
+    localStorage.setItem(LOCAL_STORAGE_STORIES_KEY, JSON.stringify(stories));
+    setStories(stories);
+  };
+
+  const addStories = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const files = e.target.files;
       if (!files) return;
@@ -63,24 +72,20 @@ function useStories() {
       const newStories: Story[] = images.map((img) => ({
         data: img,
         expiresAt: Date.now() + EXPIRATION_TIME,
+        seen: false,
       }));
 
-      const current = JSON.parse(
-        localStorage.getItem(LOCAL_STORAGE_STORIES_KEY) || "[]",
-      );
+      const current = _getStoriesFromStorage();
 
       const updated = [...current, ...newStories];
 
-      localStorage.setItem(LOCAL_STORAGE_STORIES_KEY, JSON.stringify(updated));
-      setStories((prev) => [...prev, ...updated]);
+      _setStoriesStateAndStorage(updated);
     },
     [],
   );
 
   const removeStory = useCallback((story: Story) => {
-    const stored: Story[] = JSON.parse(
-      localStorage.getItem(LOCAL_STORAGE_STORIES_KEY) || "[]",
-    );
+    const stored = _getStoriesFromStorage();
     if (stored.length === 0) return;
 
     const filtered = stored.filter(
@@ -91,7 +96,17 @@ function useStories() {
     setStories((prev) => [...prev, ...filtered]);
   }, []);
 
-  return { stories, addStory, removeStory };
+  const setSeen = useCallback((story: Story, seen: boolean = true) => {
+    const stored = _getStoriesFromStorage();
+
+    const updated = stored.map((s) =>
+      s.data === story.data ? { ...s, seen } : s,
+    );
+
+    _setStoriesStateAndStorage(updated);
+  }, []);
+
+  return { stories, addStories, removeStory, setSeen };
 }
 
 export default useStories;
