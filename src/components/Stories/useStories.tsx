@@ -1,0 +1,97 @@
+const LOCAL_STORAGE_STORIES_KEY = "stories";
+const EXPIRATION_TIME = 1000 * 20; //1000 * 60 * 60 * 24 * 3;
+const STORIES_REFRESH_INTERVAL = 1000 * 60;
+
+type Story = {
+  data: string;
+  expiresAt: number;
+};
+
+import { useCallback, useEffect, useState } from "react";
+
+function useStories() {
+  const [stories, setStories] = useState<Story[]>(() => {
+    const stored: Story[] = JSON.parse(
+      localStorage.getItem(LOCAL_STORAGE_STORIES_KEY) || "[]",
+    );
+    const filtered = stored.filter((story) => story.expiresAt > Date.now());
+
+    localStorage.setItem(LOCAL_STORAGE_STORIES_KEY, JSON.stringify(filtered));
+    return filtered;
+  });
+
+  /**
+   * Checking for updated/expired stories, updating state, no need to refresh
+   */
+  useEffect(() => {
+    const refresh = setInterval(() => {
+      const stored: Story[] = JSON.parse(
+        localStorage.getItem(LOCAL_STORAGE_STORIES_KEY) || "[]",
+      );
+      const filtered = stored.filter((story) => story.expiresAt > Date.now());
+
+      localStorage.setItem(LOCAL_STORAGE_STORIES_KEY, JSON.stringify(filtered));
+      setStories(filtered);
+    }, STORIES_REFRESH_INTERVAL);
+
+    return () => clearInterval(refresh);
+  }, []);
+
+  const addStory = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = e.target.files;
+      if (!files) return;
+
+      const toBase64 = (file: File) =>
+        new Promise<string>((resolve, reject) => {
+          if (!file.type.startsWith("image/")) {
+            console.error(`Invalid file type: ${file.name}`);
+            return;
+          }
+          const reader = new FileReader();
+
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = reject;
+
+          reader.readAsDataURL(file);
+        });
+
+      const images = await Promise.all(
+        Array.from(files).map((file) => toBase64(file)),
+      );
+
+      const newStories: Story[] = images.map((img) => ({
+        data: img,
+        expiresAt: Date.now() + EXPIRATION_TIME,
+      }));
+
+      const current = JSON.parse(
+        localStorage.getItem(LOCAL_STORAGE_STORIES_KEY) || "[]",
+      );
+
+      const updated = [...current, ...newStories];
+
+      localStorage.setItem(LOCAL_STORAGE_STORIES_KEY, JSON.stringify(updated));
+      setStories((prev) => [...prev, ...updated]);
+    },
+    [],
+  );
+
+  const removeStory = useCallback((story: Story) => {
+    const stored: Story[] = JSON.parse(
+      localStorage.getItem(LOCAL_STORAGE_STORIES_KEY) || "[]",
+    );
+    if (stored.length === 0) return;
+
+    const filtered = stored.filter(
+      (storedStory) => storedStory.data !== story.data,
+    );
+
+    localStorage.setItem(LOCAL_STORAGE_STORIES_KEY, JSON.stringify(filtered));
+    setStories((prev) => [...prev, ...filtered]);
+  }, []);
+
+  return { stories, addStory, removeStory };
+}
+
+export default useStories;
