@@ -2,10 +2,22 @@ import { useCallback, useState, type HTMLAttributes } from "react";
 import StoriesAddButton from "./StoriesAddButton";
 
 const LOCAL_STORAGE_STORIES_KEY = "stories";
+const EXPIRATION_TIME = 1000 * 60 * 2; //1000 * 60 * 60 * 24 * 3;
+
+type Story = {
+  data: string;
+  expiresAt: number;
+};
 
 function StoriesPanel({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  const [stories, setStories] = useState<string[]>(() => {
-    return JSON.parse(localStorage.getItem(LOCAL_STORAGE_STORIES_KEY) || "[]");
+  const [stories, setStories] = useState<Story[]>(() => {
+    const stored: Story[] = JSON.parse(
+      localStorage.getItem(LOCAL_STORAGE_STORIES_KEY) || "[]",
+    );
+    const filtered = stored.filter((story) => story.expiresAt > Date.now());
+
+    localStorage.setItem(LOCAL_STORAGE_STORIES_KEY, JSON.stringify(filtered));
+    return filtered;
   });
 
   const addStory = useCallback(
@@ -31,15 +43,20 @@ function StoriesPanel({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
         Array.from(files).map((file) => toBase64(file)),
       );
 
+      const newStories: Story[] = images.map((img) => ({
+        data: img,
+        expiresAt: Date.now() + EXPIRATION_TIME,
+      }));
+
       const current = JSON.parse(
         localStorage.getItem(LOCAL_STORAGE_STORIES_KEY) || "[]",
       );
 
-      const updated = [...current, ...images];
+      const updated = [...current, ...newStories];
 
       localStorage.setItem(LOCAL_STORAGE_STORIES_KEY, JSON.stringify(updated));
 
-      setStories((prev) => [...prev, ...images]);
+      setStories((prev) => [...prev, ...updated]);
     },
     [],
   );
@@ -50,7 +67,7 @@ function StoriesPanel({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
         <span className="text-gray-500">No stories available.</span>
       )}
       {stories.map((story, index) => (
-        <img src={story} key={index} />
+        <img src={story.data} key={index} />
       ))}
     </div>
   );
