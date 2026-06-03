@@ -1,8 +1,9 @@
 const LOCAL_STORAGE_STORIES_KEY = "stories";
-const EXPIRATION_TIME = 1000 * 20; //1000 * 60 * 60 * 24 * 3;
+const EXPIRATION_TIME = 1000 * 60 * 60 * 24 * 3;
 const STORIES_REFRESH_INTERVAL = 1000 * 60;
 
 export type Story = {
+  id: string;
   data: string;
   expiresAt: number;
   seen: boolean;
@@ -70,6 +71,7 @@ function useStories() {
       );
 
       const newStories: Story[] = images.map((img) => ({
+        id: crypto.randomUUID(),
         data: img,
         expiresAt: Date.now() + EXPIRATION_TIME,
         seen: false,
@@ -89,7 +91,7 @@ function useStories() {
     if (stored.length === 0) return;
 
     const filtered = stored.filter(
-      (storedStory) => storedStory.data !== story.data,
+      (storedStory) => storedStory.id !== story.id,
     );
 
     localStorage.setItem(LOCAL_STORAGE_STORIES_KEY, JSON.stringify(filtered));
@@ -99,9 +101,7 @@ function useStories() {
   const setSeen = useCallback((story: Story, seen: boolean = true) => {
     const stored = _getStoriesFromStorage();
 
-    const updated = stored.map((s) =>
-      s.data === story.data ? { ...s, seen } : s,
-    );
+    const updated = stored.map((s) => (s.id === story.id ? { ...s, seen } : s));
 
     _setStoriesStateAndStorage(updated);
   }, []);

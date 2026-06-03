@@ -12,7 +12,7 @@ export type ModalHandle = {
 };
 
 interface ModalProps extends HTMLAttributes<HTMLDivElement> {
-  ref: RefObject<ModalHandle>;
+  ref: RefObject<ModalHandle | null>;
 }
 
 const Modal = ({ children, className, ref, ...rest }: ModalProps) => {
@@ -24,8 +24,15 @@ const Modal = ({ children, className, ref, ...rest }: ModalProps) => {
 
   if (!opened) return null;
   return createPortal(
-    <div className="fixed inset-0 bg-black/10">
-      <div className={`${className}`} {...rest}>
+    <div
+      className="fixed inset-0 bg-black/10 flex items-center justify-center"
+      onMouseUp={() => setOpened(false)}
+    >
+      <div
+        className={`${className}`}
+        onMouseUp={(e) => e.stopPropagation()}
+        {...rest}
+      >
         {children}
       </div>
     </div>,
